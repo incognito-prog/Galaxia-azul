@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Galaxia 3D · I Wanna Be Yours</title>
+<link rel="preconnect" href="https://googleapis.com">
+<link rel="preconnect" href="https://gstatic.com" crossorigin>
+<link href="https://googleapis.com" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: radial-gradient(circle at 22% 24%, rgba(36, 62, 128, 0.36) 0%, transparent 48%), radial-gradient(circle at 78% 70%, rgba(78, 32, 118, 0.32) 0%, transparent 52%), radial-gradient(circle at 65% 22%, rgba(22, 85, 125, 0.25) 0%, transparent 44%), radial-gradient(ellipse at 50% 42%, #091534 0%, #030716 58%, #010207 100%); font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; touch-action: none; }
+  #gl-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+  #header-info { position: fixed; top: max(26px, env(safe-area-inset-top)); left: 28px; z-index: 10; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
+  .galaxy-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 27px; font-weight: 400; letter-spacing: 2.5px; color: rgba(255, 255, 255, 0.95); line-height: 1; }
+  .galaxy-sub { font-size: 10.5px; font-weight: 300; letter-spacing: 1px; color: rgba(185, 205, 235, 0.45); }
+  #music-btn { position: fixed; top: max(22px, env(safe-area-inset-top)); right: 26px; width: 46px; height: 46px; border-radius: 50%; background: rgba(12, 17, 30, 0.5); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, 0.16); color: #fff; cursor: pointer; z-index: 10; display: flex; align-items: center; justify-content: center; transition: transform 0.25s ease, border-color 0.3s ease, background 0.3s ease, box-shadow 0.3s ease; }
+  #music-btn:hover { background: rgba(20, 28, 48, 0.68); border-color: rgba(255, 255, 255, 0.32); }
+  #music-btn:active { transform: scale(0.92); }
+  #music-btn.playing { border-color: rgba(186, 230, 253, 0.58); box-shadow: 0 0 20px rgba(56, 189, 248, 0.22); }
+  .play-svg { width: 14px; height: 14px; fill: rgba(255, 255, 255, 0.92); margin-left: 2px; }
+  #music-btn.playing .play-svg { display: none; }
+  .wave-bars { display: none; align-items: center; gap: 2.5px; height: 13px; }
+  #music-btn.playing .wave-bars { display: flex; }
+  .wave-bars span { width: 1.8px; height: 4px; background: #bae6fd; border-radius: 2px; }
+  .wave-bars span:nth-child(1) { animation: barAnim 0.65s infinite ease-in-out alternate; }
+  .wave-bars span:nth-child(2) { animation: barAnim 0.45s infinite ease-in-out alternate 0.15s; }
+  .wave-bars span:nth-child(3) { animation: barAnim 0.75s infinite ease-in-out alternate 0.3s; }
+  .wave-bars span:nth-child(4) { animation: barAnim 0.52s infinite ease-in-out alternate 0.1s; }
+  @keyframes barAnim { 0% { height: 3px; } 100% { height: 13px; } }
+  #lyrics-container { position: fixed; bottom: 0; left: 0; width: 100%; padding: 85px 28px max(36px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(1, 2, 6, 0) 0%, rgba(1, 2, 6, 0.75) 55%, rgba(1, 2, 6, 0.96) 100%); z-index: 10; pointer-events: none; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  #lyric-line { max-width: 520px; min-height: 68px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: clamp(24px, 6.2vw, 31px); font-weight: 400; line-height: 1.35; font-style: italic; color: rgba(195, 215, 240, 0.24); }
+  .word { display: inline-block; margin: 0 4px; transition: color 0.35s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.35s ease; }
+  .word.active { color: #fff; text-shadow: 0 0 22px rgba(186, 230, 253, 0.68); transform: translateY(-1.5px); }
+  .word.passed { color: rgba(240, 245, 255, 0.86); }
+  #song-meta { margin-top: 14px; font-size: 9.5px; font-weight: 400; letter-spacing: 2.8px; text-transform: uppercase; color: rgba(170, 195, 230, 0.4); }
+</style>
+</head>
+<body>
+  <div id="header-info">
+    <div class="galaxy-title">Galaxia</div>
+    <div class="galaxy-sub">Desliza para girar 3D · Pellizca para acercar</div>
+  </div>
+  <button id="music-btn" aria-label="Reproducir o pausar">
+    <svg class="play-svg" viewBox="0 0 24 24"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.86-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></svg>
+    <div class="wave-bars"><span></span><span></span><span></span><span></span></div>
+  </button>
+  <canvas id="gl-canvas"></canvas>
+  <div id="lyrics-container">
+    <div id="lyric-line">Toca el botón superior para escuchar…</div>
+    <div id="song-meta">Arctic Monkeys — I Wanna Be Yours</div>
+  </div>
+  <audio id="audio" src="cancion.mpeg" preload="auto" playsinline></audio>
+  <script>
+  const canvas = document.getElementById('gl-canvas');
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'high-performance' });
+    let W = window.innerWidth, H = window.innerHeight, dpr = 1;
+
+    function resizeAll() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    resizeAll();
+    window.addEventListener('resize', resizeAll);
+
+    const vsSource = `
+      attribute vec3 aPosition; attribute vec3 aColor; attribute float aScale; attribute vec3 aRandom; attribute float aType;
+      uniform float uTime; uniform float uBeat; uniform float uPixelRatio; uniform vec2 uResolution; uniform vec2 uRot; uniform float uZoom;
+      varying vec3 vColor; varying float vType; varying float vTwinkle; varying float vDepthFade;
+
+      void main() {
+        vec3 pos = aPosition;
+        float dist = length(pos.xz);
+        float speedFactor = (aType > 4.5) ? 0.015 : ((aType > 2.5 && aType < 3.5) ? 0.0 : ((aType > 1.5 && aType < 2.5) ? 0.14 : 0.34));
+        float angle = atan(pos.z, pos.x) + (1.45 / (dist + 0.65)) * uTime * speedFactor;
+        pos.x = cos(angle) * dist; pos.z = sin(angle) * dist; pos += aRandom;
+
+        float roll = -0.28;
+        float rx = pos.x * cos(roll) - pos.y * sin(roll), ry = pos.x * sin(roll) + pos.y * cos(roll);
+        pos.x = rx; pos.y = ry;
+
+        float cy = cos(uRot.y), sy = sin(uRot.y);
+        float x1 = pos.x * cy - pos.z * sy, z1 = pos.x * sy + pos.z * cy;
+        float cx = cos(uRot.x), sx = sin(uRot.x);
+        float y2 = pos.y * cx - z1 * sx, z2 = pos.y * sx + z1 * cx;
+
+        float camDist = 13.8 / uZoom, zDepth = z2 + camDist, fov = 1.85, aspect = uResolution.x / uResolution.y;
+        gl_Position = vec4((x1 * fov) / aspect, (y2 * fov) + 0.42, zDepth * 0.01, max(0.1, zDepth));
+
+        float pulse = 1.0 + uBeat * 0.22 * (1.0 / (dist * 0.32 + 1.0));
+        gl_PointSize = (38.0 * uPixelRatio * aScale * pulse) / max(0.75, zDepth);
+
+        vColor = aColor; vType = aType;
+        vDepthFade = clamp(1.25 - (zDepth / 34.0), 0.55, 1.0);
+        vTwinkle = (aType > 2.5) ? 1.0 : (0.72 + 0.28 * sin(uTime * (2.0 + aScale * 1.9) + dist * 4.2 + aRandom.x * 14.0));
+      }
+    `;
+
+    const fsSource = `
+      precision mediump float;
+      varying vec3 vColor; varying float vType; varying float vTwinkle; varying float vDepthFade;
+
+      void main() {
+        vec2 uv = gl_PointCoord - vec2(0.5);
+        float d = length(uv);
+        if (d > 0.5) discard;
+
+        if (vType > 4.5) {
+          float deepCloud = pow(1.0 - (d * 2.0), 2.3);
+          gl_FragColor = vec4(vColor, deepCloud * 0.11);
+          return;
+        }
+        if (vType > 3.5) {
+          float cloud = pow(1.0 - (d * 2.0), 2.2);
+          gl_FragColor = vec4(vColor, cloud * 0.095 * vDepthFade);
+          return;
+        }
+        if (vType > 2.5) {
+          float sphereBody = smoothstep(0.5, 0.08, d);
+          float sphereCore = pow(max(0.0, 1.0 - d * 2.3), 2.0);
+          float alpha = sphereBody * 0.55 + sphereCore * 0.45;
+          vec3 sphereCol = mix(vColor, vec3(1.0), sphereCore * 0.85);
+          gl_FragColor = vec4(sphereCol, alpha);
+          return;
+        }
+
+        float coreGlow = pow(1.0 - (d * 2.0), 2.8);
+        float finalIntensity = coreGlow;
+
+        if (vType > 0.5 && vType < 1.5) {
+          float pinCore = pow(max(0.0, 1.0 - d * 6.5), 2.2);
+          float spikeH = exp(-abs(uv.y) * 48.0) * exp(-abs(uv.x) * 3.3);
+          float spikeV = exp(-abs(uv.x) * 48.0) * exp(-abs(uv.y) * 3.3);
+          vec2 diag = vec2(uv.x + uv.y, uv.x - uv.y) * 0.7071;
+          float diag1 = exp(-abs(diag.y) * 64.0) * exp(-abs(diag.x) * 7.5);
+          float diag2 = exp(-abs(diag.x) * 64.0) * exp(-abs(diag.y) * 7.5);
+          float diffraction = pinCore + (spikeH + spikeV) * 0.96 + (diag1 + diag2) * 0.44;
+          finalIntensity = max(coreGlow * 0.85, diffraction);
+        }
+
+        vec3 col = mix(vColor, vec3(1.0), pow(finalIntensity, 2.5) * 0.86);
+        gl_FragColor = vec4(col, clamp(finalIntensity, 0.0, 1.0) * vTwinkle * vDepthFade);
+      }
+    `;
+
+    function compileShader(type, source) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, source);
+      gl.compileShader(sh);
+      return sh;
+    }
+
+    const program = gl.createProgram();
+    gl.attachShader(program, compileShader(gl.VERTEX_SHADER, vsSource));
+    gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, fsSource));
+    gl.linkProgram(program);
+    gl.useProgram(program);
+       const COUNT = 148000, positions = new Float32Array(COUNT * 3), colors = new Float32Array(COUNT * 3), scales = new Float32Array(COUNT), randoms = new Float32Array(COUNT * 3), types = new Float32Array(COUNT);
+    const cCore = [1.0, 0.99, 0.95], cMid = [0.36, 0.66, 0.99], cOut = [0.40, 0.38, 0.96], cMag = [0.92, 0.45, 0.98], cCyan = [0.22, 0.85, 0.96];
+    const lerp = (o, a, b, t) => { o[0] = a[0] + (b[0] - a[0]) * t; o[1] = a[1] + (b[1] - a[1]) * t; o[2] = a[2] + (b[2] - a[2]) * t; };
+    const branches = 4, maxRadius = 9.6, tc = [1.0, 1.0, 1.0], rnd = Math.random, pow = Math.pow, sin = Math.sin, cos = Math.cos, PI2 = Math.PI * 2;
+    const coreLayers = [{ r: 1, g: 1, b: 1, s: 10.5 }, { r: 1, g: 0.96, b: 0.88, s: 15.5 }, { r: 0.48, g: 0.72, b: 1, s: 22 }];
+
+    for (let i = 0; i < COUNT; i++) {
+      const i3 = i * 3;
+      if (i < 3) {
+        const l = coreLayers[i]; colors[i3] = l.r; colors[i3 + 1] = l.g; colors[i3 + 2] = l.b; scales[i] = l.s; types[i] = 3;
+      } else if (i < 9500) {
+        const r = pow(rnd(), 0.58) * 1.48, th = rnd() * PI2, ph = Math.acos(2 * rnd() - 1);
+        positions[i3] = r * sin(ph) * cos(th); positions[i3 + 1] = r * cos(ph) * 0.92; positions[i3 + 2] = r * sin(ph) * sin(th);
+        const tb = r / 1.48; lerp(tc, cCore, cMid, pow(tb, 1.8) * 0.45);
+        colors[i3] = tc[0]; colors[i3 + 1] = tc[1]; colors[i3 + 2] = tc[2]; scales[i] = 0.65 + (1 - tb) * 1.15;
+      } else if (i < 15500) {
+        const rn = 0.04 + pow(rnd(), 1.15) * 0.94, r = rn * maxRadius, ba = ((i % branches) / branches) * PI2, sa = pow(r, 0.68) * 3.85;
+        positions[i3] = cos(ba + sa) * r; positions[i3 + 2] = sin(ba + sa) * r;
+        randoms[i3] = (rnd() - 0.5) * 0.24 * r; randoms[i3 + 1] = (rnd() - 0.5) * 0.08 * r; randoms[i3 + 2] = (rnd() - 0.5) * 0.24 * r;
+        lerp(tc, cMid, cOut, rn);
+        if (rnd() < 0.35) lerp(tc, tc, cMag, 0.55); else if (rnd() < 0.45) lerp(tc, tc, cCyan, 0.45);
+        colors[i3] = tc[0]; colors[i3 + 1] = tc[1]; colors[i3 + 2] = tc[2]; scales[i] = 5.2 + rnd() * 4.2; types[i] = 4;
+      } else if (i < 104000) {
+        const rn = pow(rnd(), 1.35), r = 0.25 + rn * (maxRadius - 0.25), ba = ((i % branches) / branches) * PI2, sa = pow(r, 0.68) * 3.85;
+        const sp = rnd() < 0.35, cl = sin(r * 2.8 + (i % branches) * 1.5) > 0.55 && rnd() < 0.55;
+        const sm = sp ? 0.15 : (cl ? 0.23 : 0.34), dt = sp ? (0.14 * r) : (0.22 * r);
+        randoms[i3] = pow(rnd(), 1.85) * (rnd() < 0.5 ? 1 : -1) * sm * r;
+        randoms[i3 + 1] = pow(rnd(), 2.2) * (rnd() < 0.5 ? 1 : -1) * dt;
+        randoms[i3 + 2] = pow(rnd(), 1.85) * (rnd() < 0.5 ? 1 : -1) * sm * r;
+        positions[i3] = cos(ba + sa) * r; positions[i3 + 2] = sin(ba + sa) * r;
+        if (rn < 0.22) lerp(tc, cCore, cMid, rn / 0.22);
+        else {
+          lerp(tc, cMid, cOut, (rn - 0.22) / 0.78);
+          if (sp) lerp(tc, tc, cCore, 0.22);
+          const ar = rnd();
+          if (ar < 0.14 && rn < 0.86) lerp(tc, tc, cMag, 0.58); else if (ar < 0.26) lerp(tc, tc, cCyan, 0.48);
+        }
+        colors[i3] = tc[0]; colors[i3 + 1] = tc[1]; colors[i3 + 2] = tc[2];
+        const ig = (rnd() < 0.025 && rn > 0.12) || (cl && rnd() < 0.06);
+        scales[i] = ig ? (2.6 + rnd() * 1.9) : (0.48 + rnd() * 1.05); types[i] = ig ? 1 : 0;
+      } else if (i < 107000) {
+        const rr = 10.7 + (rnd() - 0.5) * 0.8, ra = rnd() * PI2;
+        positions[i3] = cos(ra) * rr; positions[i3 + 1] = (rnd() - 0.5) * 0.24; positions[i3 + 2] = sin(ra) * rr;
+        colors[i3] = 0.78; colors[i3 + 1] = 0.90; colors[i3 + 2] = 1; scales[i] = 0.5 + rnd() * 0.75; types[i] = 2;
+      } else if (i < 139000) {
+        const isBand = rnd() < 0.36, r = 14 + rnd() * 64, th = rnd() * PI2;
+        const ph = isBand ? (Math.PI * 0.5 + (rnd() - 0.5) * 0.34 + sin(th * 2) * 0.15) : Math.acos(2 * rnd() - 1);
+        positions[i3] = r * sin(ph) * cos(th); positions[i3 + 1] = r * cos(ph); positions[i3 + 2] = r * sin(ph) * sin(th);
+        const st = rnd();
+        if (st < 0.30) { colors[i3] = 0.62; colors[i3 + 1] = 0.84; colors[i3 + 2] = 1; }
+        else if (st < 0.52) { colors[i3] = 1; colors[i3 + 1] = 0.90; colors[i3 + 2] = 0.68; }
+        else if (st < 0.70) { colors[i3] = 0.92; colors[i3 + 1] = 0.72; colors[i3 + 2] = 1; }
+        else { colors[i3] = 0.94; colors[i3 + 1] = 0.97; colors[i3 + 2] = 1; }
+        const ib = rnd() < 0.085; scales[i] = ib ? (2.0 + rnd() * 1.6) : (0.48 + rnd() * 1.25); types[i] = ib ? 1 : 0;
+      } else if (i < 146800) {
+        const cid = i % 40, cTh = (cid * 2.39996) % PI2, cPh = Math.acos(1 - 2 * ((cid + 0.5) / 40)), cD = 24 + (cid % 6) * 6.2;
+        const sp = pow(rnd(), 1.6) * 2.1, a1 = rnd() * PI2, a2 = Math.acos(2 * rnd() - 1);
+        positions[i3] = cD * sin(cPh) * cos(cTh) + sp * sin(a2) * cos(a1);
+        positions[i3 + 1] = cD * sin(cPh) * sin(cTh) + sp * sin(a2) * sin(a1) * 0.45;
+        positions[i3 + 2] = cD * cos(cPh) + sp * cos(a2);
+        if (cid % 3 === 0) { colors[i3] = 0.62; colors[i3 + 1] = 0.85; colors[i3 + 2] = 1; }
+        else if (cid % 3 === 1) { colors[i3] = 0.96; colors[i3 + 1] = 0.70; colors[i3 + 2] = 1; }
+        else { colors[i3] = 1; colors[i3 + 1] = 0.88; colors[i3 + 2] = 0.65; }
+        scales[i] = 0.6 + rnd() * 1.15; types[i] = rnd() < 0.06 ? 1 : 0;
+      } else {
+        const r = 18 + rnd() * 38, th = rnd() * PI2, ph = Math.acos(2 * rnd() - 1);
+        positions[i3] = r * sin(ph) * cos(th); positions[i3 + 1] = r * sin(ph) * sin(th); positions[i3 + 2] = r * cos(ph);
+        const np = rnd();
+        if (np < 0.35) { colors[i3] = 0.22; colors[i3 + 1] = 0.50; colors[i3 + 2] = 0.98; }
+        else if (np < 0.70) { colors[i3] = 0.62; colors[i3 + 1] = 0.25; colors[i3 + 2] = 0.88; }
+        else { colors[i3] = 0.16; colors[i3 + 1] = 0.75; colors[i3 + 2] = 0.92; }
+        scales[i] = 24 + rnd() * 24; types[i] = 5;
+      }
+    }
+
+    const bind = (d, n, s) => {
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+      const l = gl.getAttribLocation(program, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 0, 0);
+    };
+    bind(positions, 'aPosition', 3); bind(colors, 'aColor', 3); bind(scales, 'aScale', 1); bind(randoms, 'aRandom', 3); bind(types, 'aType', 1);
+
+    const uTimeLoc = gl.getUniformLocation(program, 'uTime'), uBeatLoc = gl.getUniformLocation(program, 'uBeat'), uDprLoc = gl.getUniformLocation(program, 'uPixelRatio'), uResLoc = gl.getUniformLocation(program, 'uResolution'), uRotLoc = gl.getUniformLocation(program, 'uRot'), uZoomLoc = gl.getUniformLocation(program, 'uZoom');
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+
+    let rotX = 0.82, targetRotX = 0.82, rotY = 0.48, targetRotY = 0.48, velX = 0, velY = 0, zoom = window.innerWidth < 600 ? 0.88 : 1.12, targetZoom = zoom, isDragging = false, lastX = 0, lastY = 0, initialPinchDist = null, initialZoom = zoom;
+    canvas.addEventListener('mousedown', e => { isDragging = true; velX = 0; velY = 0; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+    window.addEventListener('mousemove', e => { if (!isDragging) return; velY = (e.clientX - lastX) * 0.0052; velX = (e.clientY - lastY) * 0.0052; targetRotY += velY; targetRotX = Math.max(-1.5, Math.min(1.5, targetRotX + velX)); lastX = e.clientX; lastY = e.clientY; });
+    canvas.addEventListener('wheel', e => { e.preventDefault(); targetZoom = Math.max(0.45, Math.min(3.2, targetZoom - e.deltaY * 0.001)); }, { passive: false });
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) { isDragging = true; velX = 0; velY = 0; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }
+      else if (e.touches.length === 2) { isDragging = false; initialPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); initialZoom = targetZoom; }
+    }, { passive: false });
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      if (e.touches.length === 1 && isDragging) { const cx = e.touches[0].clientX, cy = e.touches[0].clientY; velY = (cx - lastX) * 0.0065; velX = (cy - lastY) * 0.0065; targetRotY += velY; targetRotX = Math.max(-1.5, Math.min(1.5, targetRotX + velX)); lastX = cx; lastY = cy; }
+      else if (e.touches.length === 2 && initialPinchDist) { const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); targetZoom = Math.max(0.45, Math.min(3.2, initialZoom * (dist / initialPinchDist))); }
+    }, { passive: false });
+    canvas.addEventListener('touchend', () => { isDragging = false; initialPinchDist = null; });
+      const audio = document.getElementById('audio');
+    const musicBtn = document.getElementById('music-btn');
+    const lyricLineEl = document.getElementById('lyric-line');
+    let parsedLyrics = [];
+    let currentLineIdx = -1;
+
+    function getAudioBeatEnergy(t) {
+      if (audio.paused) return 0;
+      const beatWave = Math.pow(Math.max(0, Math.sin(t * 6.12)), 4);
+      return 0.25 + beatWave * 0.75;
+    }
+
+    const LYRIC_OFFSET = 3.10;
+    const START_TIME = 91.0;
+    const MIN_LYRIC_TIME = 94.5;
+
+    const exactAlbumLRC = `[01:35.10] Hold your hair in deep devotion
+[01:38.75] At least as deep as the Pacific Ocean
+[01:42.45] Now I wanna be yours
+[01:46.10] Secrets I have held in my heart
+[01:49.80] Are harder to hide than I thought
+[01:53.50] Maybe I just wanna be yours
+[01:57.15] I wanna be yours, I wanna be yours
+[02:01.30] Wanna be yours
+[02:05.00] Wanna be yours
+[02:08.70] Wanna be yours
+[02:12.40] Wanna be yours
+[02:16.10] Wanna be yours
+[02:19.80] Wanna be yours
+[02:23.50] Wanna be yours
+[02:27.45] I wanna be your vacuum cleaner
+[02:31.15] Breathing in your dust
+[02:34.85] I wanna be your Ford Cortina
+[02:38.55] I will never rust
+[02:42.25] I just wanna be yours
+[02:45.45] I just wanna be yours
+[02:48.65] I just wanna be yours`;
+
+    function parseLRC(lrcText) {
+      const result = [];
+      const timeReg = /\[(\d{2}):(\d{2}\.\d{2,3})\]/;
+      for (const raw of lrcText.split('\n')) {
+        const match = timeReg.exec(raw);
+        if (match) {
+          const time = parseInt(match[1], 10) * 60 + parseFloat(match[2]);
+          const text = raw.replace(timeReg, '').trim();
+          if (text && time >= MIN_LYRIC_TIME) {
+            result.push({ time, text, words: text.split(/\s+/) });
+          }
+        }
+      }
+      for (let i = 0; i < result.length; i++) {
+        result[i].endTime = i < result.length - 1 ? result[i + 1].time : 999;
+      }
+      return result;
+    }
+
+    parsedLyrics = parseLRC(exactAlbumLRC);
+
+    function playFromClimax() {
+      audio.volume = 1;
+      const p = audio.play();
+      if (p !== undefined) {
+        p.then(() => {
+          musicBtn.classList.add('playing');
+          if (audio.currentTime < START_TIME || audio.ended) audio.currentTime = START_TIME;
+        }).catch(() => {
+          lyricLineEl.textContent = '⚠️ Verifica que el archivo se llame cancion.mpeg';
+        });
+      }
+    }
+
+    musicBtn.addEventListener('click', () => {
+      if (audio.paused) playFromClimax();
+      else { audio.pause(); musicBtn.classList.remove('playing'); }
+    });
+
+    audio.addEventListener('ended', () => {
+      currentLineIdx = -1;
+      audio.currentTime = START_TIME;
+      audio.volume = 1;
+      audio.play().catch(() => {});
+    });
+
+    function updateWordByWordLyrics() {
+      if (audio.paused || parsedLyrics.length === 0) return;
+      const now = audio.currentTime + LYRIC_OFFSET;
+      let activeIdx = -1;
+      for (let i = 0; i < parsedLyrics.length; i++) {
+        if (now >= parsedLyrics[i].time && now < parsedLyrics[i].endTime) {
+          activeIdx = i;
+          break;
+        }
+      }
+      if (activeIdx === -1) {
+        if (currentLineIdx !== -2) {
+          currentLineIdx = -2;
+          lyricLineEl.innerHTML = '♪';
+        }
+        return;
+      }
+      const lineObj = parsedLyrics[activeIdx];
+      if (activeIdx !== currentLineIdx) {
+        currentLineIdx = activeIdx;
+        lyricLineEl.innerHTML = lineObj.words.map((w, idx) => `<span class="word" data-idx="${idx}">${w}</span>`).join(' ');
+      }
+      const realEnd = (activeIdx === parsedLyrics.length - 1 && audio.duration)
+        ? Math.min(audio.duration + LYRIC_OFFSET, lineObj.time + 3.2)
+        : lineObj.endTime;
+      const rawSpan = realEnd - lineObj.time;
+      const lineDuration = Math.max(0.4, rawSpan * 0.85);
+      const progress = Math.min(1, Math.max(0, (now - lineObj.time) / lineDuration));
+      const activeWordIndex = Math.floor(progress * lineObj.words.length);
+      lyricLineEl.querySelectorAll('.word').forEach((span, idx) => {
+        span.className = idx < activeWordIndex ? 'word passed' : (idx === activeWordIndex ? 'word active' : 'word');
+      });
+    }
+   const startTime = performance.now();
+
+    function render(now) {
+      requestAnimationFrame(render);
+      const t = (now - startTime) * 0.001;
+      const beat = getAudioBeatEnergy(t);
+
+      if (!isDragging) {
+        targetRotY += 0.0020 + velY;
+        targetRotX = Math.max(-1.5, Math.min(1.5, targetRotX + velX));
+        velX *= 0.92;
+        velY *= 0.92;
+      }
+
+      rotX += (targetRotX - rotX) * 0.1;
+      rotY += (targetRotY - rotY) * 0.1;
+      zoom += (targetZoom - zoom) * 0.1;
+
+      gl.clearColor(0.0, 0.0, 0.0, 0.0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      gl.uniform1f(uTimeLoc, t);
+      gl.uniform1f(uBeatLoc, beat);
+      gl.uniform1f(uDprLoc, dpr);
+      gl.uniform2f(uResLoc, canvas.width, canvas.height);
+      gl.uniform2f(uRotLoc, rotX, rotY);
+      gl.uniform1f(uZoomLoc, zoom);
+
+      gl.drawArrays(gl.POINTS, 0, COUNT);
+      updateWordByWordLyrics();
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
